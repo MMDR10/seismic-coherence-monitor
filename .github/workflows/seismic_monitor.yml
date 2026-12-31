@@ -48,7 +48,17 @@ jobs:
           if [ -n "$HOURS_ARG" ]; then
             EXTRA="$EXTRA --hours $HOURS_ARG"
           fi
-          python seismic_monitor.py $EXTRA --outdir . 2>&1
+          # 韌性重試：FDSN/EARTHSCOPE 瞬時故障會令 <2 站拉取失敗 exit 1
+          # （2026-12-20 run #142 教訓），隔 5 分鐘重試，最多 3 次
+          for i in 1 2 3; do
+            if python seismic_monitor.py $EXTRA --outdir . 2>&1; then
+              exit 0
+            fi
+            echo "⚠️ attempt $i failed (可能係 FDSN 瞬時故障)，5 分鐘後重試..."
+            sleep 300
+          done
+          echo "❌ 3 次嘗試都失敗"
+          exit 1
 
       - name: Print today's summary
         run: |
